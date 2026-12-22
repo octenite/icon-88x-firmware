@@ -33,6 +33,22 @@ In particular, this repository does not have:
 
 See [rebuild/README.md](rebuild/README.md).
 
+## Releases
+
+Every push to `main` builds and tests the firmware
+([workflow](.github/workflows/release.yml)). If the firmware image differs
+from the last release, it is published under
+[Releases](../../releases) with the next number, `1.0.7.<n>`; a push that
+does not change the image makes no release.
+
+- **Pre-release:** built and tested automatically, not tried on a keyboard.
+- **Release:** the image pinned in `tools/a88/pins.json`, which was checked
+  on a keyboard.
+
+The image is for keyboards that already run this project's unified
+bootloader. The keyboard itself always reports 1.07; `a88 loader info` shows
+the full number.
+
 ## Running the tool from source
 
 Windows, Python 3.10 or later:

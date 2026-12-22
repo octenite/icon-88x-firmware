@@ -1,0 +1,168 @@
+# Builds and tests the firmware on every push to main. If the image differs
+# from the last release's, it is published as the next version, 1.0.7.<n>.
+#
+# The build is reproducible, so "differs" is decided by building with the last
+# release's number and comparing SHA-256.
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, so that two pushes never take the same number.
+concurrency:
+  group: release
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  GCC_FILE: arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi.tar.xz
+  GCC_SHA256: 597893282ac8c6ab1a4073977f2362990184599643b4c5ee34870a8215783a16
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      publish: ${{ steps.image.outputs.publish }}
+      version: ${{ steps.image.outputs.version }}
+      checked: ${{ steps.image.outputs.checked }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - name: Install Ninja
+        run: sudo apt-get update -q && sudo apt-get install -yq ninja-build
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.GCC_FILE }}
+          key: ${{ env.GCC_SHA256 }}
+
+      - name: Install the pinned Arm compiler
+        run: |
+          [ -f "$GCC_FILE" ] || curl -fsSL --retry 5 -o "$GCC_FILE" \
+            "https://developer.arm.com/-/media/Files/downloads/gnu/15.2.rel1/binrel/$GCC_FILE"
+          echo "$GCC_SHA256  $GCC_FILE" | sha256sum -c
+          mkdir "$RUNNER_TEMP/gcc"
+          tar -xJf "$GCC_FILE" -C "$RUNNER_TEMP/gcc" --strip-components=1
+          echo "ARM_GCC_DIR=$RUNNER_TEMP/gcc/bin" >> "$GITHUB_ENV"
+
+      - name: Host tests
+        working-directory: rebuild
+        run: |
+          cmake --preset host
+          cmake --build --preset host
+          ctest --preset host
+
+      - name: Build the image and choose its version
+        id: image
+        working-directory: rebuild
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          image=build/device/ub_firmware.bin
+          build() {
+            cmake --preset device -DFW_BUILD="$1"
+            cmake --build --preset device
+            sha=$(sha256sum "$image" | cut -d' ' -f1)
+          }
+
+          lowest=$(sed -n 's/^  set(FW_BUILD \([0-9]*\))$/\1/p' cmake/device.cmake)
+          [ -n "$lowest" ]
+          tags=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v1.0.7." --paginate --jq '.[].ref')
+          last=$(sed -n 's/^refs\/tags\/v1\.0\.7\.\([0-9]\{1,\}\)$/\1/p' <<< "$tags" | sort -n | tail -1)
+
+          publish=true
+          if [ -z "$last" ]; then
+            n=$lowest
+            build "$n"
+          else
+            n=$last
+            build "$n"
+            # A tag whose release was deleted has no hash: treated as changed.
+            old=$(gh release download "v1.0.7.$last" --pattern '*.sha256' --output - | cut -d' ' -f1) || old=
+            if [ "$sha" = "$old" ]; then
+              publish=false
+            else
+              n=$(( last + 1 > lowest ? last + 1 : lowest ))
+              [ "$n" -ne 9 ] || n=10    # 1.0.7.9 marks the images that hang on purpose (cmake/device.cmake)
+              [ "$n" -le 255 ] || { echo "::error::1.0.7.x is used up"; exit 1; }
+              build "$n"
+            fi
+          fi
+
+          # Checked on a keyboard = the image pinned for the flash tool.
+          checked=false
+          if grep -q "\"$sha\"" ../tools/a88/pins.json; then checked=true; fi
+
+          version=1.0.7.$n
+          mkdir out
+          cp "$image" "out/rebuild_artist_88x_$version.bin"
+          (cd out && sha256sum "rebuild_artist_88x_$version.bin" > "rebuild_artist_88x_$version.bin.sha256")
+          printf '%s\n' "publish=$publish" "version=$version" "checked=$checked" >> "$GITHUB_OUTPUT"
+          if [ "$publish" = true ]; then verdict="new release"; else verdict="same image as the last release, nothing to publish"; fi
+          printf '%s\n' "**$version**: $verdict" "" "SHA-256 \`$sha\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Device build checks
+        working-directory: rebuild
+        run: ctest --preset device
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: firmware
+          path: rebuild/out/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: firmware
+          path: out
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          CHECKED: ${{ needs.build.outputs.checked }}
+        run: |
+          if [ "$CHECKED" = true ]; then
+            status="This exact image was checked on a keyboard."
+            flags=()
+          else
+            status="**Built and tested automatically; not tried on a keyboard.**"
+            flags=(--prerelease)
+          fi
+          cat > notes.md <<EOF
+          $status
+
+          Only for keyboards that already run this project's unified bootloader. Read the
+          [user guide](https://github.com/$GH_REPO/blob/$GITHUB_SHA/tools/a88/USER-GUIDE.md) first, then:
+
+          \`\`\`
+          python tools/a88/a88.py loader flash rebuild_artist_88x_$VERSION.bin --go
+          \`\`\`
+
+          The keyboard reports 1.07 for every 1.0.7.x; \`loader info\` shows the full number.
+
+          SHA-256: \`$(cut -d' ' -f1 out/*.sha256)\`
+          EOF
+          gh release create "v$VERSION" out/* --target "$GITHUB_SHA" --title "Artist 88X firmware $VERSION" \
+            --notes-file notes.md --generate-notes "${flags[@]}"

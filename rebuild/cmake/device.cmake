@@ -283,6 +283,13 @@ target_link_libraries(ub_app PRIVATE board_ub_store flag_writer settings_writer 
 target_compile_definitions(ub_app PRIVATE APP_SETTINGS_STORE)
 target_link_options(ub_app PRIVATE -T${UB_APP_LINKER_SCRIPT} -Wl,-Map=$<TARGET_FILE_DIR:ub_app>/ub_app.map)
 set_target_properties(ub_app PROPERTIES SUFFIX ".elf" LINK_DEPENDS ${UB_APP_LINKER_SCRIPT})
+# The fourth version byte of ub_firmware.bin: 1.0.7.<FW_BUILD>. Raise it here
+# for a local milestone build; the public repository's release workflow passes
+# -DFW_BUILD=<next free number> and reads this line as the lowest one to use.
+if(NOT DEFINED FW_BUILD)
+  set(FW_BUILD 6)
+endif()
+math(EXPR FW_BUILD_NEXT "${FW_BUILD} + 1")
 add_custom_command(TARGET ub_app POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E rm -f $<TARGET_FILE_DIR:ub_app>/ub_firmware.bin
   COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:ub_app> $<TARGET_FILE_DIR:ub_app>/ub_app.raw.bin
@@ -296,13 +303,13 @@ add_custom_command(TARGET ub_app POST_BUILD
   # build 2, 1.0.7.2, the first with F18 and the stored debounce, tag
   # debounce-image-9ed5c5b7.)
   # The version reply to iMap stays 1.07 (D6).
-  COMMAND ${Python3_EXECUTABLE} -I ${REBUILD_ROOT}/tools/boot_pack.py ub-app --build 6
+  COMMAND ${Python3_EXECUTABLE} -I ${REBUILD_ROOT}/tools/boot_pack.py ub-app --build ${FW_BUILD}
           --raw $<TARGET_FILE_DIR:ub_app>/ub_app.raw.bin --out $<TARGET_FILE_DIR:ub_app>/ub_firmware.bin
-  # The same code with header build byte 7 (1.0.7.7; was 5 beside build 4), so a live v2 install
+  # The same code with the next header build byte (1.0.7.7 beside 1.0.7.6), so a live v2 install
   # really rewrites slot A, as firmware_slot_b1 did for BL5/BL7. (Builds 1
   # and 3 were this file before; the a88 pins and tests use the 1.0.7.1 one
   # from build/ub5-device.)
-  COMMAND ${Python3_EXECUTABLE} -I ${REBUILD_ROOT}/tools/boot_pack.py ub-app --build 7
+  COMMAND ${Python3_EXECUTABLE} -I ${REBUILD_ROOT}/tools/boot_pack.py ub-app --build ${FW_BUILD_NEXT}
           --raw $<TARGET_FILE_DIR:ub_app>/ub_app.raw.bin --out $<TARGET_FILE_DIR:ub_app>/ub_firmware_b1.bin
   VERBATIM)
 # Trial test images behind the unified bootloader (UB5 trial gates), as the
