@@ -1,0 +1,6 @@
+[submodule "rebuild/third_party/at32f403a_407"]
+	path = rebuild/third_party/at32f403a_407
+	url = https://github.com/ArteryTek/AT32F403A_407_Firmware_Library.git
+[submodule "rebuild/third_party/tinyusb"]
+	path = rebuild/third_party/tinyusb
+	url = https://github.com/hathach/tinyusb.git

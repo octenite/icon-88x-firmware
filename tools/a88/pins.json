@@ -1,0 +1,24 @@
+{
+ "files": {
+  "debug-probe/openocd-elaphurelink/bin/libcapstone.dll": "0d99d83bc8e163f3c3e523529c5fc8e7b557d1fe96ee31ae93061b94b8c7acaf",
+  "debug-probe/openocd-elaphurelink/bin/libftdi1.dll": "087f308f805714588fa6ea1dd3914f0ef0a042af4e750b9ba086a315100f7668",
+  "debug-probe/openocd-elaphurelink/bin/libhidapi-0.dll": "416947126ed934364497e6dfb917c9f199ed2203af9f0c1b064bc583296f93c9",
+  "debug-probe/openocd-elaphurelink/bin/libjaylink-0.dll": "af4b1db79926b9554bcdb57d52f32fe9aaa6a5021987a2192c9502587643c639",
+  "debug-probe/openocd-elaphurelink/bin/libusb-1.0.dll": "bc18f430b2639c2f63961a51724adb910ac8ed4a045ad2dcfd504e67ea52c460",
+  "debug-probe/openocd-elaphurelink/bin/openocd.exe": "f1e23348bb584f0657844841f3f774c9a2e4a4c1e5819c4fae1ce7582a6c9cf2",
+  "debug-probe/openocd-elaphurelink/share/openocd/scripts/interface/elaphurelink.cfg": "577bca5d22a2d577210bc469ba1b3fb9c56d2a52ba064c0351d392b64231e37a",
+  "tools/swd/a88-status.tcl": "97a78c420d759d051a891b12c37ec355c8416bdbbd0b5d18a48e502c8eeb3314",
+  "tools/swd/at32-readonly.cfg": "de3968b63b3a3bfb5b079d0689c328031368df494992c7fb3fd9ad29e0b02aa0",
+  "tools/swd/at32-regionwrite.cfg": "fc179fdc8696d683a50761dcaa5426c762e0d6cd11db349237b186e774933d85",
+  "tools/swd/region-write.tcl": "581c3df78c9cd32a639ba9683b9c757253f673d490b8fff4c5c69b3c2b39dbfc",
+  "tools/swd/step2-dump.tcl": "487031b0134a2b8abed926534290abb01ea416f2fafc649e24432bb7d2345e41"
+ },
+ "images": {
+  "debug-probe/firmware_esp32/bootloader/bootloader.bin": "57a416ef6d22094e89a1c7aabde4c7fff4a841595113865fd179ce837800b97a",
+  "debug-probe/firmware_esp32/partition_table/partition-table.bin": "5295e8c42d6fb5f95e4e8a185932c6191d27cfc5078322475347e40e71af815a",
+  "debug-probe/firmware_esp32/wireless_esp_dap_app.bin": "e594742217b62bfeef9087ec500e4318cd890ee4e8118da7cd1b6eb593d7acda",
+  "debug-probe/firmware_esp32/wireless_esp_dap_full.bin": "ebf32804782912f546ff0e3e06ec935c7a45dbf7a0e2fb54232552f4d91cdc9a",
+  "rebuild/build/device/ub_firmware.bin": "d48b46a3249b8c07882cdf8899b74d667061bea2cae160ec5014acd950f98615",
+  "rebuild/build/ub5-device/ub_boot.bin": "b1af11e0fe3fbd2e7cdab1ca3b9876ab10fc9ef9c28963f2179de630182ab0cc"
+ }
+}

@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src /*SCRIPT_HASH*/; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<title>a88 - iCON Artist 88X</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header>
+  <div class="brand">a88 <span class="sub">iCON Artist 88X flash tool</span></div>
+  <div id="badge" class="badge hidden">TEST MODE: PC models only</div>
+  <div id="version" class="muted"></div>
+</header>
+<nav id="tabs">
+  <button data-tab="overview" class="active">Overview</button>
+  <button data-tab="usb">USB</button>
+  <button data-tab="probe">Probe</button>
+  <button data-tab="j6">J6</button>
+  <button data-tab="runs">Runs</button>
+</nav>
+<div id="running" class="banner hidden"></div>
+<main>
+  <section id="overview" class="tab active">
+    <div class="row"><button id="refresh">Refresh (reads only)</button><span class="muted">Nothing is sent to a device until you confirm an action.</span></div>
+    <div class="cards">
+      <div class="card"><h3>Keyboard</h3><dl id="kb"></dl>
+        <button data-device="usb_probe">Ask the firmware version</button></div>
+      <div class="card"><h3>State and allowed J6 moves</h3><dl id="moves"></dl></div>
+      <div class="card"><h3>Probe</h3><dl id="probe"></dl><button data-read="probe_find" id="find">Find the probe</button></div>
+    </div>
+    <div class="card wide"><h3>Backups of this keyboard</h3><table id="backups"><thead><tr><th>Backup</th><th>State</th><th>Flash SHA-256</th><th></th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section id="usb" class="tab">
+    <div class="card wide"><h3>Vendor update method (what iMap does)</h3>
+      <p class="muted">Close iMap first. Only one Artist 88X may be connected.</p>
+      <button data-device="usb_probe">Ask the version</button>
+      <button data-device="usb_enter">Enter update mode</button>
+      <label>Leave, expecting <select id="expect"><option>1.07</option><option>1.06</option></select></label>
+      <button data-device="usb_leave" data-params="expect">Leave update mode</button>
+      <button data-device="usb_flash" data-file="image">Install firmware (choose a .bin)</button>
+    </div>
+    <div class="card wide"><h3>Our bootloader</h3>
+      <button data-device="loader_info">Slots and journal</button>
+      <button data-device="loader_enter">Enter update mode</button>
+      <button data-device="loader_reset">Leave (start slot A)</button>
+      <button data-device="loader_swap_back">Swap back to the previous firmware</button>
+      <button data-device="loader_verify" data-file="image">Verify slot A against a .bin</button>
+      <label><input type="checkbox" id="raw"> headerless image (stock, third-party)</label>
+      <button data-device="loader_flash" data-file="image" data-params="raw">Install into slot B (choose a .bin)</button>
+    </div>
+  </section>
+
+  <section id="probe" class="tab">
+    <div class="cards">
+      <div class="card"><h3>Wiring</h3><pre id="wiring" class="pre"></pre></div>
+      <div class="card"><h3>PC hotspot</h3><dl id="hotspot"></dl>
+        <button data-read="hotspot_status">Status</button>
+        <button data-device="hotspot_setup">Set up for the probe</button>
+        <button data-device="hotspot_restore">Put my settings back</button>
+        <p class="muted">The probe's password is public: turn the hotspot off after a session.</p></div>
+      <div class="card"><h3>ESP32 board (USB)</h3><dl id="esp"></dl>
+        <label>Port <input id="port" placeholder="auto" size="7"></label>
+        <button data-read="esp_ports">List</button>
+        <button data-device="esp_info" data-params="port">Identify</button>
+        <button data-device="esp_backup" data-params="port">Back up its flash</button>
+        <button data-device="esp_flash" data-params="port">Install the probe firmware</button></div>
+    </div>
+  </section>
+
+  <section id="j6" class="tab">
+    <div class="row"><label>Probe address <input id="addr" placeholder="192.168.137.x" size="16"></label>
+      <button data-read="probe_find">Find</button></div>
+    <div class="cards">
+      <div class="card"><h3>Reads</h3>
+        <button data-device="j6_status" data-params="addr">Status (identity, protection)</button>
+        <button data-device="j6_backup" data-params="addr">Back up</button>
+        <button data-device="j6_compare" data-params="addr">Compare with the backup</button></div>
+      <div class="card"><h3>Writes</h3><dl id="moves2"></dl>
+        <label>Restore from <select id="from"><option value="">newest vendor-state backup</option></select></label>
+        <label id="recoverl" class="hidden"><input type="checkbox" id="recover"> recover after the failed write</label>
+        <button data-device="j6_plan" data-params="addr,job=install">Plan: install our bootloader</button>
+        <button data-device="j6_plan" data-params="addr,job=restore-stock,from,recover">Plan: restore stock</button>
+        <div id="planbox" class="hidden"><p>Plan ready: <b id="planid"></b></p>
+          <button id="writeplan" class="danger">Write this plan</button></div></div>
+    </div>
+  </section>
+
+  <section id="runs" class="tab">
+    <div class="row"><button data-read="runs">Refresh</button></div>
+    <table id="runlist"><thead><tr><th>Run</th><th>Command</th><th>State</th><th></th></tr></thead><tbody></tbody></table>
+  </section>
+</main>
+<footer>
+  <div class="loghead"><b>Activity</b> <span id="jobstate" class="muted"></span> <button id="clearlog">Clear</button></div>
+  <div id="log"></div>
+</footer>
+
+<div id="modal" class="modal hidden"><div class="dialog">
+  <h3 id="mtitle"></h3>
+  <p class="muted">The engine says, for this command without confirmation:</p>
+  <pre id="msays" class="pre"></pre>
+  <div id="mcheck"></div>
+  <div class="row"><button id="mcancel">Cancel</button><button id="mok" class="danger" disabled>Confirm and run</button></div>
+</div></div>
+<script>/*SCRIPT*/</script>
+</body>
+</html>
